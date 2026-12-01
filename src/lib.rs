@@ -74,6 +74,7 @@ pub mod policy;
 mod serialization;
 mod sigsumsig;
 mod verify;
+pub mod vkey;
 
 pub use crypto::{Hash, PublicKey, Signature};
 pub use io::ascii::ParseAsciiError;
