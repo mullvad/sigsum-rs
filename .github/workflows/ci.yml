@@ -25,7 +25,8 @@ jobs:
             rust: stable
           - build: win32
             os: windows-latest
-            rust: stable-i686-pc-windows-msvc
+            rust: stable
+            target: i686-pc-windows-msvc
           - build: win64
             os: windows-latest
             rust: stable-x86_64-pc-windows-msvc
@@ -37,7 +38,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@master
       with:
         toolchain: ${{ matrix.rust }}
-    - run: cargo test --verbose
+        targets: ${{ matrix.target }}
+    - run: cargo test --verbose ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
 
   check:
     name: Check Format and Clippy
