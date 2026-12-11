@@ -5,7 +5,8 @@ use alloc::{format, string::String, vec::Vec};
 use core::fmt::Write as _;
 
 use crate::{
-    Hash, InclusionProof, Protoleaf, Signature, SignedTreeHead, SigsumSignature, WitnessCosignature,
+    Hash, InclusionProof, Leaf, Leaves, Protoleaf, Signature, SignedTreeHead, SigsumSignature,
+    WitnessCosignature,
 };
 pub use parser::ParseAsciiError;
 use parser::{Parser, Result};
@@ -112,6 +113,40 @@ impl Protoleaf {
     }
 }
 
+impl Leaves {
+    /// Parses a get-leaves response, which must contain at least one leaf.
+    pub fn from_ascii(input: &str) -> Result<Self> {
+        let mut p = Parser::new(input);
+        let mut leaves = Vec::new();
+        while !p.at_end() {
+            let (digest, signature, keyhash) = p.parse(LEAF_FIELD)?;
+            leaves.push(Leaf {
+                digest,
+                signature,
+                keyhash,
+            });
+        }
+        if leaves.is_empty() {
+            return Err(ParseAsciiError("expected at least one leaf".into()));
+        }
+        Ok(Leaves(leaves))
+    }
+
+    /// Serializes a get-leaves response. This does not check that there is at least one leaf.
+    #[expect(unused_must_use)]
+    pub fn to_ascii(&self) -> String {
+        let mut ascii = String::new();
+        for leaf in self {
+            writeln!(
+                ascii,
+                "{LEAF_FIELD}={:x} {:x} {:x}",
+                leaf.digest, leaf.signature, leaf.keyhash
+            );
+        }
+        ascii
+    }
+}
+
 impl SigsumSignature {
     pub fn from_ascii(input: &str) -> Result<Self> {
         let mut parts = input.split("\n\n");
@@ -205,6 +240,8 @@ mod tests {
     use hex_literal::hex;
     use lazy_static::lazy_static;
 
+    // --- ProtoLeaf ---------------------------------------------------------
+
     lazy_static! {
         static ref PROTOLEAF: Protoleaf = Protoleaf {
             message: hex!("084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0").into(),
@@ -228,6 +265,8 @@ mod tests {
     fn protoleaf_to_ascii() {
         assert_eq!(PROTOLEAF_ASCII, (*PROTOLEAF).to_ascii());
     }
+
+    // --- SignedTreeHead ----------------------------------------------------
 
     lazy_static!{
         static ref STH: SignedTreeHead = SignedTreeHead {
@@ -267,6 +306,8 @@ mod tests {
         assert_eq!(STH_ASCII, (*STH).to_ascii());
     }
 
+    // --- InclusionProof ----------------------------------------------------
+
     lazy_static! {
         static ref PROOF: InclusionProof = InclusionProof {
             leaf_index: 2,
@@ -292,6 +333,64 @@ mod tests {
     fn proof_to_ascii() {
         assert_eq!(PROOF_ASCII, (*PROOF).to_ascii());
     }
+
+    // --- Leaves ------------------------------------------------------------
+
+    lazy_static! {
+        static ref LEAVES: Leaves = Leaves(vec![
+            Leaf {
+                digest: hex!("3d07493a9639ad8ddfedfcb4198cc4166fca5927420e4b8a042913559b0941d3").into(),
+                signature: hex!("2778a109413411a81dac4e4978abbc9cd68d6d4233ff6b3769fe3757af8da6c6d2eb4da8d7035236fe09a4b754c92fc2efa61bac98814561b64af9c29da0ca0a").into(),
+                keyhash: hex!("2ca612aaa355c19a0cc7ebaacb04723b97e873df4dbadd0f97a2e00a13d8f76a").into(),
+            },
+            Leaf {
+                digest: [0x11; 32].into(),
+                signature: [0x22; 64].into(),
+                keyhash: [0x33; 32].into(),
+            },
+        ]);
+    }
+
+    const LEAVES_ASCII: &str = "\
+    leaf=3d07493a9639ad8ddfedfcb4198cc4166fca5927420e4b8a042913559b0941d3 2778a109413411a81dac4e4978abbc9cd68d6d4233ff6b3769fe3757af8da6c6d2eb4da8d7035236fe09a4b754c92fc2efa61bac98814561b64af9c29da0ca0a 2ca612aaa355c19a0cc7ebaacb04723b97e873df4dbadd0f97a2e00a13d8f76a\n\
+    leaf=1111111111111111111111111111111111111111111111111111111111111111 22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222 3333333333333333333333333333333333333333333333333333333333333333\n\
+    ";
+
+    #[test]
+    fn leaves_from_ascii() {
+        assert_eq!(*LEAVES, Leaves::from_ascii(LEAVES_ASCII).unwrap());
+    }
+
+    #[test]
+    fn leaves_to_ascii() {
+        assert_eq!(LEAVES_ASCII, (*LEAVES).to_ascii());
+    }
+
+    #[test]
+    fn leaves_from_ascii_single() {
+        let first_line = LEAVES_ASCII.lines().next().unwrap();
+        let leaves = Leaves::from_ascii(first_line).unwrap();
+        assert_eq!(&LEAVES.0[..1], &leaves.0[..]);
+    }
+
+    #[test]
+    fn leaves_from_ascii_empty() {
+        assert_eq!(
+            "expected at least one leaf",
+            Leaves::from_ascii("").unwrap_err().to_string()
+        );
+    }
+
+    #[test]
+    fn leaves_from_ascii_bad_trailing_line() {
+        let input = format!("{LEAVES_ASCII}size=3\n");
+        assert_eq!(
+            "expected field leaf",
+            Leaves::from_ascii(&input).unwrap_err().to_string()
+        );
+    }
+
+    // --- SigsumSignature ---------------------------------------------------
 
     lazy_static! {
         static ref SSIG: SigsumSignature = SigsumSignature {

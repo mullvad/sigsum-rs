@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Leaves`, a list of tree leaves as returned by the get-leaves endpoint, with
+  `Leaves::from_ascii` and `Leaves::to_ascii`.
+
 ## [0.4.0] - 2026-11-03
 
 ### Changed

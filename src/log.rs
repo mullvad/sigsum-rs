@@ -43,3 +43,28 @@ pub struct Leaf {
     pub signature: Signature,
     pub keyhash: Hash,
 }
+
+/// A list of tree leaves, as returned by the get-leaves endpoint.
+///
+/// A valid get-leaves response contains at least one leaf. This is checked when parsing, but not
+/// when constructing a value directly.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Leaves(pub Vec<Leaf>);
+
+impl IntoIterator for Leaves {
+    type Item = Leaf;
+    type IntoIter = alloc::vec::IntoIter<Leaf>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a Leaves {
+    type Item = &'a Leaf;
+    type IntoIter = core::slice::Iter<'a, Leaf>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
